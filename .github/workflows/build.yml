@@ -1,15 +1,53 @@
+
 name: Build ISO
-on: workflow_dispatch
+
+on:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Скачать репозиторий
+        uses: actions/checkout@v4
+
+      - name: Проверить архив
+        run: |
+          if [ ! -f aios-kit.zip ]; then
+            echo "ОШИБКА: aios-kit.zip не найден!"
+            exit 1
+          fi
+
       - name: Распаковать
-        run: unzip -q aios-kit.zip
+        run: |
+          unzip -q aios-kit.zip
+
+      - name: Проверить файлы
+        run: |
+          if [ ! -s aios/build-iso.sh ]; then
+            echo "ОШИБКА: build-iso.sh отсутствует или пустой!"
+            exit 1
+          fi
+
+          bash -n aios/build-iso.sh
+
       - name: Собрать ISO
-        run: sudo bash aios/build-iso.sh
-      - uses: actions/upload-artifact@v7
+        run: |
+          sudo bash aios/build-iso.sh
+
+      - name: Проверить ISO
+        run: |
+          find aios -maxdepth 2 -name "*.iso" -type f -size +0c
+
+          if ! find aios -maxdepth 2 -name "*.iso" -type f -size +0c | grep -q .; then
+            echo "ОШИБКА: ISO не был создан!"
+            exit 1
+          fi
+
+      - name: Загрузить ISO
+        uses: actions/upload-artifact@v4
         with:
           name: tickwork-iso
           path: aios/*.iso
+          if-no-files-found: error
